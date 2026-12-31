@@ -3,33 +3,26 @@
 ## Running
 
 ```sh
-cargo test                                                # unit, integration, property and doc tests
+cargo test                                                # integration and property tests
 cargo llvm-cov                                            # the same with a coverage summary
-cargo run --locked --manifest-path scripts/check/Cargo.toml   # every gate, as CI and the factory run it
+cargo run --locked --manifest-path scripts/check/Cargo.toml   # the gates, as CI runs them
 ```
 
 ## Policy
 
-- Line coverage of the library (measured by `cargo llvm-cov`) must stay at or above 80 %; the gate
-  fails below it.
-- Integration tests in `tests/` exercise the public API only. They assert every observable effect:
-  returned values, returned errors (`assert_eq!(f(x), Err(Error::...))`) and their messages.
-- Property tests (`proptest!`) state invariants such as idempotence or round trips; the README
-  example runs as a doc test.
+- Integration tests in `tests/api.rs` exercise the public crate API only. They assert returned summaries, returned `Change` values and returned `DiffError` variants with their side and line numbers.
+- CLI tests live in `tests/cli.rs` and `tests/cli_run.rs`. `tests/cli_run.rs` starts the built `sorted-file-diff` executable and checks exit codes and output.
+- `tests/api.rs` uses `proptest` for property tests over small random inputs. The property compares the differ's result with a `BTreeMap` reference and checks that applying the reported changes to the left input reproduces the right input.
+- Tests use in-memory readers, temporary files and local processes only: no network and no remote service.
 - Each bug fix starts with a failing test that reproduces it.
-- Tests are deterministic: no network, no wall clock, no dependence on test order.
 
 ## Tiers
 
-- Local tier (every gate run, coverage measured here): unit, integration, property and doc tests, plus
-  conformance on small fixtures kept in the repository.
-- CI tier: conformance that needs an external tool or a download. Start the file under `tests/` with
-  `#![cfg(feature = "conformance")]`; `scripts/check` enables the `conformance` feature only when
-  `FABRICA_CI=1`, while clippy always compiles it. The CI `conformance` job sets `FABRICA_CI=1` and runs
-  the full suite. Tools are installed by the optional `ci/conformance-setup.sh` (bash, CI only; verify
-  every download against a pinned SHA-256), and tests skip cleanly when their tool is missing.
+The repository has one local test tier run by `cargo test`. The tests use in-memory readers and temporary directories, and they do not download tools or access the network.
 
 ## Layout
 
-Integration tests live in `tests/`, one file per area; private helpers may have `#[cfg(test)]` unit
-tests next to them. Fixtures and golden files go in `tests/fixtures/`.
+- `tests/api.rs`: library integration tests and property tests. Named cases cover added, removed and changed rows; changed-field listing; reordered CSV columns; unsorted input; duplicate keys with `Duplicates::Error` and `Duplicates::PairInOrder`; byte, numeric and case-insensitive key orders; multiple keys; quoted CSV newlines; JSON Pointer keys; numeric equivalence such as `1` and `1.0`; JSON member order; large integers; nested key masking; ignore and tolerance; `tests/api.rs` also includes `large_streams_peak_buffered_rows_at_most_2`, which compares two generated streams of 3,000,000 rows. Edge cases cover JSON Pointer escapes, NaN keys and tolerances, integer keys beyond 2^53 and `sort_file` with more chunks than it opens at once.
+- `tests/temp_files.rs`: `sort_file` removes its temporary files on success and on error. It is alone in its binary because it looks at the shared temporary directory.
+- `tests/cli.rs`: command-line interface tests.
+- `tests/cli_run.rs`: built-executable tests for exit codes and output.

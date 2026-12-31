@@ -1,31 +1,39 @@
 # Architecture
 
-## Purpose
+## Overview
 
-`trysac-sorted-file-diff` is a small, dependency-free Rust library: Compares two sorted files larger than memory by key and streams added, removed and changed rows with exact counts
+The crate is a streaming differ for large sorted CSV and JSON Lines inputs. The main public entry points are:
 
-## Shape
+- `Differ` and `DiffConfig`: configure and run a comparison between two readers.
+- `sort_file`: external merge sort utility.
+- `cli::run`: command-line parser and runner used by the `sorted-file-diff` binary.
 
-```text
-caller code --> crate sorted_file_diff (src/lib.rs)
-                    |
-                    +-- pure functions, no I/O, no global mutable state
-                    +-- private modules under src/ (optional)
-```
+## Components
 
-- **Public API**: every `pub` item reachable from `src/lib.rs`. Private modules and `pub(crate)` items
-  may change without a major version.
-- **Errors**: invalid input returns `Err` with the crate's `Error` enum (`#[non_exhaustive]`, so new
-  variants are not breaking). The library never panics on input, prints or exits.
-- **Side effects**: none. If a feature needs I/O, accept a trait (`std::io::Read` or a small custom
-  one) instead of opening resources, and record the choice in an ADR.
-- **Safety**: `unsafe` code is forbidden by the crate's lints.
+### `differ` module
 
-## Quality contract
+Implements the comparison algorithm. `Differ::compare` wraps each input in a `BufReader`, creates a CSV or JSON Lines row reader, peeks rows, validates sorted order through `SortedReader`, groups rows with equal keys, and emits `Change` values through the sink. It returns a `Summary` with added, removed, changed and matched counts and `peak_buffered_rows` for the largest duplicate-key group.
 
-`scripts/check` is the single definition of the gates; `fabrica.json` tells the factory and CI
-how to run it. See [TESTING.md](TESTING.md).
+### `config` module
 
-## Decisions
+Defines `DiffConfig` with the input format, ordered `KeySpec` values, ignored fields, per-field numeric tolerances and the `Duplicates` mode. Builder methods are `csv`, `jsonl`, `key`, `key_with_order`, `ignore`, `tolerance` and `duplicates`.
 
-Architecture decisions are recorded in [decisions/](decisions/) as numbered ADRs.
+### `error` module
+
+Defines `DiffError` with `Io`, `NotSorted { side, line }`, `DuplicateKey { side, line }` and `Parse(String)` variants. `Side` is `Left` or `Right`.
+
+### `sort_file` module
+
+External merge sort: reads input lines into a chunk bounded by `memory_limit` bytes, sorts each chunk, writes it to a private temporary directory, merges the chunk files with a `BinaryHeap` in passes of at most 64 open files, and removes temporary files on success and on drop after errors.
+
+### `cli` module
+
+Parses two positional paths and the options `--key`, `--ignore`, `--tolerance`, `--input-format`, `--output-format`/`--format` and `--duplicates`. CSV headers are read for output formatting. Changes are written as text or JSON Lines, and `run` returns exit code 0 for no differences, 1 for differences and 2 for errors.
+
+## Design decisions
+
+- Rows are represented as `serde_json::Map<String, Value>` for both CSV and JSON Lines.
+- CSV parsing follows RFC 4180, including quoted fields and embedded newlines. Columns are matched by header name.
+- JSON Lines keys use JSON Pointers. JSON numbers compare numerically, and object member order does not create changes.
+- Duplicate-key pairing buffers rows with the same key; with unique keys the merge holds at most one row per side.
+- The CLI currently supports only `KeyOrder::Bytes`.
