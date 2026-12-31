@@ -1,0 +1,16 @@
+# sorted-file-diff
+
+> Compares two sorted files larger than memory by key and streams added, removed and changed rows with exact counts Rust crate `trysac-sorted-file-diff`, library `sorted_file_diff`, MIT licensed,
+> Rust >= 1.88 (edition 2024), standard library only.
+
+## Docs
+
+- [README](README.md): problem, install, usage example
+- [AGENTS](AGENTS.md): commands, folder map, conventions, limits
+- [Architecture](docs/ARCHITECTURE.md): shape of the crate and its public API
+- [Testing](docs/TESTING.md): how to run and extend the tests
+
+## Optional
+
+- [Stack](docs/STACK.md): tools used and discarded
+- [Changelog](CHANGELOG.md): release history
