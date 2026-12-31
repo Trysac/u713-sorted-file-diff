@@ -7,7 +7,9 @@
 | Rust stable, edition 2024 | `rust-version` 1.88; one toolchain covers build, test, docs and format. |
 | Cargo + Cargo.lock | Built-in dependency management with crates.io checksums; gates build with `--locked`. |
 | rustfmt + clippy | The canonical formatter and linter (`all` and `pedantic`, `-D warnings`). |
-| cargo test + proptest | Integration, doc and property-based tests. |
+| serde_json >=1,<2 | JSON parsing, JSON Lines row storage and JSON Lines output. |
+| cargo test + proptest >=1,<2 | Integration, doc and property-based tests. |
+| tempfile >=3,<4 (dev) | Temporary directories for `sort_file` tests. |
 | cargo-llvm-cov | Line coverage from rustc's own instrumentation; runs on Linux, Windows and in containers. |
 | cargo-audit | RustSec advisories for every crate in `Cargo.lock`. |
 | Semgrep CE + OSV-Scanner | The factory's own rules; OSV advisories over `Cargo.lock`. |

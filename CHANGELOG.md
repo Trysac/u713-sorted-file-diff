@@ -9,4 +9,5 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- Added sorted-file-diff utility: streaming differ for large sorted CSV/JSONL files with duplicate handling, external sort, and CLI.
 - Initial project structure from the factory utility template.
